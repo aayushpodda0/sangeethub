@@ -46,7 +46,7 @@ export function PlayerBar({ onExpand }: { onExpand: () => void }) {
       const target = e.target as HTMLElement | null;
       const isTyping =
         target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;
-      if (isTyping || !track) return;
+      if (isTyping || !track || target?.closest("button, select, dialog, [role='slider']")) return;
 
       if (e.code === "Space") {
         e.preventDefault();

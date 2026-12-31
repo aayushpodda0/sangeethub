@@ -66,13 +66,48 @@ describe("usePlayerStore", () => {
     expect(state.isPlaying).toBe(true);
   });
 
-  it("playNext stays on the same track when repeat is 'one'", () => {
+  it("manual Next advances even in repeat-one", () => {
     const tracks = [makeTrack("a"), makeTrack("b")];
     usePlayerStore.getState().playQueue(tracks, 0);
     usePlayerStore.setState({ repeat: "one" });
     usePlayerStore.getState().playNext();
 
+    expect(usePlayerStore.getState().currentIndex).toBe(1);
+  });
+
+  it("starts on the requested occurrence and restores duplicates after shuffle", () => {
+    const a = makeTrack("a");
+    const tracks = [a, makeTrack("b"), a];
+    const store = usePlayerStore.getState();
+    store.toggleShuffle();
+    store.playQueue(tracks, 2);
+    expect(store.currentTrack()?.id).toBe("a");
     expect(usePlayerStore.getState().currentIndex).toBe(0);
+    store.toggleShuffle();
+    expect(usePlayerStore.getState().currentIndex).toBe(2);
+    store.toggleShuffle();
+    expect(usePlayerStore.getState().queue).toHaveLength(3);
+    store.toggleShuffle();
+    expect(usePlayerStore.getState().currentIndex).toBe(2);
+  });
+
+  it("keeps an explicit selection even when its context omits it", () => {
+    const store = usePlayerStore.getState();
+    store.toggleShuffle();
+    store.playTrack(makeTrack("x"), [makeTrack("a")]);
+    expect(store.currentTrack()?.id).toBe("x");
+    expect(usePlayerStore.getState().queue).toHaveLength(2);
+  });
+
+  it("retains edits and never resurrects removed entries after toggling shuffle", () => {
+    const store = usePlayerStore.getState();
+    store.playQueue([makeTrack("a"), makeTrack("b"), makeTrack("c")]);
+    store.reorderQueue(2, 1);
+    store.playNextInQueue(makeTrack("d"));
+    store.toggleShuffle();
+    store.removeFromQueue(usePlayerStore.getState().queue.findIndex(t => t.id === "b"));
+    store.toggleShuffle();
+    expect(usePlayerStore.getState().queue.map(t => t.id)).toEqual(["a", "d", "c"]);
   });
 
   it("playPrevious moves back, and clamps at the start", () => {

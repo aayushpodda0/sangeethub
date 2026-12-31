@@ -16,7 +16,10 @@ function bump<T extends string>(counts: Map<T, number>, values: T[]) {
   }
 }
 
-export async function buildRecommendationContext(userId: string): Promise<RecommendationContext> {
+export async function buildRecommendationContext(
+  userId: string,
+  preferences = getUserMusicPreferences(userId),
+): Promise<RecommendationContext> {
   const [followedArtists, favoriteTracks, recentlyPlayed, explicitPreferences] = await Promise.all([
     prisma.followedArtist.findMany({ where: { userId }, select: { artistId: true } }),
     prisma.favoriteTrack.findMany({
@@ -38,6 +41,7 @@ export async function buildRecommendationContext(userId: string): Promise<Recomm
       orderBy: { playedAt: "desc" },
       take: 100,
       select: {
+        trackId: true,
         track: {
           select: {
             language: true,
@@ -48,7 +52,7 @@ export async function buildRecommendationContext(userId: string): Promise<Recomm
         },
       },
     }),
-    getUserMusicPreferences(userId),
+    preferences,
   ]);
 
   const genreCounts = new Map<string, number>();
@@ -80,10 +84,19 @@ export async function buildRecommendationContext(userId: string): Promise<Recomm
 
   return {
     userId,
+    recentTrackIds: [...new Set(recentlyPlayed.map((play) => play.trackId))].slice(0, 6),
     favoriteArtistIds: [...favoriteArtistIds],
-    topGenreSlugs: [...new Set([...explicitPreferences.genres, ...topN(genreCounts, 5)])].slice(0, 5),
-    languagePreferences: [...new Set([...explicitPreferences.languages, ...topN(languageCounts, 3)])].slice(0, 3),
-    moodPreferences: [...new Set([...explicitPreferences.moods, ...topN(moodCounts, 3)])].slice(0, 3),
+    topGenreSlugs: [...new Set([...explicitPreferences.genres, ...topN(genreCounts, 5)])].slice(
+      0,
+      5,
+    ),
+    languagePreferences: [
+      ...new Set([...explicitPreferences.languages, ...topN(languageCounts, 3)]),
+    ].slice(0, 3),
+    moodPreferences: [...new Set([...explicitPreferences.moods, ...topN(moodCounts, 3)])].slice(
+      0,
+      3,
+    ),
     activityPreferences: topN(activityCounts, 3),
   };
 }

@@ -12,8 +12,30 @@ regional/multilingual discovery, **explainable** recommendations (every suggesti
 Not a Spotify clone — its own branding, UI, and a provider abstraction so the demo
 catalog can later be swapped for a real licensed music API without touching the UI.
 
+## Guest preview
+
+Open the root page and select **Play preview** to hear Afterglow without signing in.
+Switch between Orbit, Waves and Globe while it plays. Guest listening stays out of account history.
+
+[Desktop](docs/screenshots/preview-1280.png) · [Mobile](docs/screenshots/preview-375.png) · [Light theme](docs/screenshots/preview-light.png)
+
+## Signed-in home
+
+Visit `/home` after signing in. **Play mix** loads the visible recommendations in order
+into the persistent player. Each pick has a short reason. Open its options for details,
+queue actions or the track page. The mix reflects the current ranking when Home loads.
+New listeners see a catalog selection and a shortcut to preferences.
+
+Recently played shows up to six distinct tracks from the last 100 plays. Album playback
+uses the same track order as the album page. Use the arrows, keyboard focus or a swipe to
+browse each row. The search field shares the existing player across navigation.
+
+[Desktop dashboard](docs/screenshots/home-1440.png) · [Mobile dashboard](docs/screenshots/home-390.png) · [Light theme](docs/screenshots/home-light.png)
+
 ## Features
 
+- **Public preview** - play Afterglow directly on `/`, with a seekable timeline, mute,
+  restart, loop and three audio-reactive views (Orbit, Waves and Globe). No account required.
 - **Auth** — credentials login (Auth.js / NextAuth), hashed passwords, JWT sessions
 - **Search** — debounced, matches title/artist/album/genre
 - **Player** — persistent across navigation, queue, shuffle, repeat, keyboard shortcuts
@@ -26,11 +48,11 @@ catalog can later be swapped for a real licensed music API without touching the 
 - **Library** — liked tracks, saved albums, followed artists, listening history
 - **Recommendations** — rule-based `RecommendationService`, one plain-language
   explanation per suggestion (`FAVORITE_ARTIST`, `NEW_RELEASE`, `FREQUENT_GENRE`,
-  `MOOD_MATCH`, `ACTIVITY_MATCH`, `SIMILAR_LISTENERS`) — see
+  `MOOD_MATCH`, `ACTIVITY_MATCH`, `LANGUAGE_MATCH`, `POPULARITY`) — see
   [Recommendation engine](#recommendation-engine) below
 - **Discover** — mood/activity/language filters, regional charts, independent artists
-- **Insights** — total listening time, streak, weekly activity, top artists/genres/
-  languages/tracks
+- **Insights** — measured listening time, streak, weekly activity, top artists/genres/
+  languages/tracks for the latest 1,000 plays (UTC). Older unmeasured plays count toward activity only.
 - **Party rooms** — real-time listening rooms via Socket.IO: shared votable queue,
   host playback control, synced playback for guests — see
   [Party rooms](#party-rooms) below
@@ -88,6 +110,9 @@ and mostly just call into `lib/`.
 
 ## Quick start
 
+For a fresh local database, follow the steps below. If the database already has tables,
+check the migration history first and follow the [baseline guidance](docs/DEPLOYMENT.md).
+
 1. Install dependencies:
    ```bash
    npm install
@@ -101,10 +126,11 @@ and mostly just call into `lib/`.
    ```bash
    docker compose up -d
    ```
-4. Generate the Prisma client, run migrations, and seed demo data:
+4. Set both seed passwords in your environment (see below), generate the Prisma client,
+   apply existing migrations, and seed the new development database:
    ```bash
    npx prisma generate
-   npm run db:migrate
+   npm run db:deploy
    npm run db:seed
    ```
 5. Start the app (custom server — this is what makes party rooms work):
@@ -122,9 +148,22 @@ See `.env.example`. At minimum:
 | `DATABASE_URL` | Postgres connection string |
 | `NEXTAUTH_URL` | Must match the URL you're actually running on |
 | `NEXTAUTH_SECRET` | Random secret for session signing (32+ chars). The production server refuses to start with a placeholder/short one |
-| `APP_HOSTNAME` | Optional, default `localhost` |
+| `APP_HOSTNAME` | Set to `127.0.0.1` for local-only access. An unset value lets Node listen on all interfaces. |
 | `SEED_ADMIN_PASSWORD` | Required when running the seed script |
 | `SEED_LISTENER_PASSWORD` | Required when running the seed script |
+
+## Public preview and playback accounting
+
+The 32-second `public/afterglow.mp3` is a new original instrumental made with OpenAI Sound for
+this build. The previously described ZIP and recording were unavailable. The Web Audio graph is
+created on user input. A canvas projects the audio-reactive geometry, stops animating offscreen
+or while paused, and respects reduced motion. The preview stays outside account history.
+
+The persistent catalog player records positive media-time deltas. A new queue occurrence or
+natural repeat gets a new UUID. Pause, seek, buffering, track switch and page exit delimit
+samples. The history endpoint accepts `{ trackId, playbackId, listenedMs }` with cumulative
+milliseconds. Concurrent updates converge on the largest value for the signed-in user and
+session. This is best-effort client telemetry. A dropped final request can undercount time.
 
 ## Demo catalog
 
@@ -157,7 +196,7 @@ Use strong, unique values and never set these variables to production credential
 | `npm run build` | Production build (`next build`) |
 | `npm start` | Production server (custom server, same reason as `dev`) |
 | `npm run test` | Unit tests (Vitest) |
-| `npm run test:e2e` | E2E tests (Playwright) — needs a running dev server + seeded DB |
+| `npm run test:e2e` | E2E tests (Playwright) — starts its own server and needs an isolated seeded DB |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
 | `npm run db:deploy` | `prisma migrate deploy` (production migrations) |
@@ -176,8 +215,12 @@ All of `npm run test` runs without a database:
 - **Realtime integration** (`tests/integration/`): the real Socket.IO server with two real clients against an
   in-memory fake DB - host-only playback, vote ordering, cross-room vote blocking, malformed-payload
   survival, queue cap, position-collision regression.
-- **E2E** (`tests/e2e/`, Playwright): sign-in, search-and-play, playlist create + add-track. Needs
-  `docker compose up -d`, a migrated + seeded DB and a dev server.
+- **E2E** (`tests/e2e/`, Playwright) covers public and signed-in audio, signup, login, playlists,
+  concurrency, history and rooms. Run against a **separate test database** with the five migrations
+  applied, seed credentials set, and Chromium installed (`npx playwright install chromium`).
+  Playwright starts the custom server. Use an unused port matching `NEXTAUTH_URL`. Set
+  `E2E_PRODUCTION=1` after a build to exercise `npm start`. Browser tests serve the local
+  Afterglow MP3 for demo URLs to keep playback repeatable. They do not test external availability.
 
 Mocked-Prisma tests prove handler/authorization logic, not SQL behaviour or DB constraints.
 See `PROJECT_STATUS.md` for exactly what has and hasn't been verified.
@@ -186,8 +229,8 @@ See `PROJECT_STATUS.md` for exactly what has and hasn't been verified.
 
 `DeterministicRecommendationService` is rule-based, not ML — deliberately, per the
 original build spec. For each candidate track it computes several possible reasons
-(favorite artist, new release from a followed artist, frequent genre, mood match,
-activity match, popularity fallback), weights them, and surfaces the single
+(favorite artist, recent album featuring a favorite artist, frequent genre, mood match,
+activity match, language match, catalog popularity fallback), weights them, and surfaces the single
 highest-weighted one as the shown explanation. `RecommendationService` is an
 interface, so a future ML-based implementation is a drop-in replacement — nothing
 else in the app needs to change.
@@ -233,7 +276,7 @@ Set these in the hosting provider's secret/environment configuration. Do not com
 | `NEXTAUTH_URL` | Yes | Exact public HTTPS origin, for example `https://music.example.com` |
 | `NEXTAUTH_SECRET` | Yes | Random secret of at least 32 characters; never reuse a public/example value |
 | `PORT` | No | Host-provided port, otherwise defaults to `3000` |
-| `APP_HOSTNAME` | No | Bind hostname supplied by the host; defaults to `localhost` |
+| `APP_HOSTNAME` | No | Bind address. Set `127.0.0.1` for local-only access. |
 | `SEED_ADMIN_PASSWORD` | No | Only for a deliberate non-production seed operation |
 | `SEED_LISTENER_PASSWORD` | No | Only for a deliberate non-production seed operation |
 
@@ -245,10 +288,10 @@ missing or the Auth.js secret is a known placeholder or too short.
 1. Provision a managed PostgreSQL database and take a backup before changing an
    existing database.
 2. Run `npm ci` and `npm run db:deploy` during the release process. The committed
-   migration chain currently contains four migrations:
+   migration chain currently contains five migrations:
    `0_init`, `20261021183000_add_user_music_preferences`,
-   `20261022160000_add_smart_playlists`, and
-   `20261101040000_add_collaborator_activity_values`.
+   `20261022160000_add_smart_playlists`,
+   `20261101040000_add_collaborator_activity_values`, and `20261231120400_playback_sessions`.
 3. Run `npm run build`, then start the custom server with `npm start`.
 4. Do not run `npm run db:seed` against production by default. Seed only an isolated
    development/staging database using strong credentials supplied through

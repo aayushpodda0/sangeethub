@@ -155,6 +155,7 @@ describe("playlist settings: owner only", () => {
 
 describe("POST /playlists/:id/tracks", () => {
   beforeEach(() => {
+    prismaMock.playlistTrack.aggregate.mockResolvedValue({ _max: {position: 0} });
     prismaMock.track.findUnique.mockResolvedValue({ id: "t9", title: "Monsoon Metro" });
   });
   const add = () => addTrack(jsonRequest("/", "POST", { trackId: "t9" }), P);
@@ -195,6 +196,17 @@ describe("POST /playlists/:id/tracks", () => {
     expect((await add()).status).toBe(409);
   });
 
+  it("locks before checking positions and uses the maximum despite gaps", async () => {
+    as("owner");
+    prismaMock.playlist.findUnique.mockResolvedValue(playlistFixture({
+      tracks: [{ ...trackEntry("e1", "t1", "owner"), position: 5 }],
+    }));
+    prismaMock.playlistTrack.aggregate.mockResolvedValueOnce({ _max: {position: 5} });
+    expect((await add()).status).toBe(201);
+    expect(prismaMock.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(prismaMock.playlist.findUnique.mock.invocationCallOrder[0]);
+    expect(prismaMock.playlistTrack.create.mock.calls[0][0].data.position).toBe(6);
+  });
+
   it("lets a collaborator add, appends at the end, and logs TRACK_ADDED by them", async () => {
     as("c1");
     prismaMock.playlist.findUnique.mockResolvedValue(
@@ -224,6 +236,15 @@ describe("DELETE /playlists/:id/tracks/:entry (remove permissions)", () => {
         collaborations: [collaborator("c1"), collaborator("c2"), collaborator("mod", "MODERATOR", true)],
       }),
     );
+  });
+
+  it("keeps smart playlists and disabled collaborations read-only", async () => {
+    as("owner");
+    prismaMock.playlist.findUnique.mockResolvedValue(playlistFixture({ tracks: entries, isSmart: true }));
+    expect((await remove("e-owner")).status).toBe(409);
+    as("c1");
+    prismaMock.playlist.findUnique.mockResolvedValue(playlistFixture({ tracks: entries, isCollaborative: false, collaborations: [collaborator("c1")] }));
+    expect((await remove("e-c1")).status).toBe(403);
   });
 
   it("a contributor cannot remove someone else's track", async () => {
@@ -268,6 +289,7 @@ describe("PATCH /playlists/:id/tracks/reorder", () => {
     expect((await reorder(["b", "a"])).status).toBe(403);
 
     as("owner");
+    expect((await reorder(["a", "a"])).status).toBe(400);
     expect((await reorder(["a"])).status).toBe(400);
     expect((await reorder(["a", "zzz"])).status).toBe(400);
 

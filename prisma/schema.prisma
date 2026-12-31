@@ -376,11 +376,14 @@ model RecentlyPlayed {
   artistId  String?
   albumId   String?
   playedAt  DateTime @default(now())
+  playbackId String? @db.Uuid
+  listenedMs Int?
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
   artist    Artist?  @relation(fields: [artistId], references: [id], onDelete: SetNull)
   album     Album?   @relation(fields: [albumId], references: [id], onDelete: SetNull)
 
+  @@unique([userId, playbackId])
   @@index([userId, playedAt])
 }
 

@@ -4,7 +4,8 @@ export type RecommendationExplanation = {
   code:
     | "FAVORITE_ARTIST"
     | "FREQUENT_GENRE"
-    | "SIMILAR_LISTENERS"
+    | "POPULARITY"
+    | "LANGUAGE_MATCH"
     | "NEW_RELEASE"
     | "MOOD_MATCH"
     | "ACTIVITY_MATCH";
@@ -20,6 +21,7 @@ export type RecommendationResult = {
 
 export type RecommendationContext = {
   userId: string;
+  recentTrackIds?: string[];
   favoriteArtistIds: string[];
   topGenreSlugs: string[];
   languagePreferences: LanguageCode[];

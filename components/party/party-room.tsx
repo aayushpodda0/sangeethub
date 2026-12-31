@@ -2,13 +2,14 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Copy, Pause, Play, SkipForward, ThumbsDown, ThumbsUp, Users, WifiOff, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Artwork } from "@/components/music/artwork";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
+import { usePlayerStore } from "@/lib/player/store";
 import { usePartySocket } from "@/lib/party/use-party-socket";
 import { cn, formatDuration } from "@/lib/utils";
 import type { DiscoveryTrack } from "@/types/music";
@@ -31,6 +32,7 @@ async function searchTracks(query: string): Promise<DiscoveryTrack[]> {
 export function PartyRoom({ roomCode, currentUserId }: { roomCode: string; currentUserId: string }) {
   const {
     status,
+    reconnect,
     roomName,
     hostId,
     participants,
@@ -54,7 +56,8 @@ export function PartyRoom({ roomCode, currentUserId }: { roomCode: string; curre
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearch = useDebouncedValue(searchQuery, 300);
 
-  const { data: currentTrack } = useQuery({
+  const [audioIssue, setAudioIssue] = useState<string | null>(null);
+  const { data: currentTrack, isError: trackFailed, refetch } = useQuery({
     queryKey: ["party-current-track", playback?.currentTrackId],
     queryFn: () => fetchTrack(playback!.currentTrackId!),
     enabled: !!playback?.currentTrackId,
@@ -73,24 +76,34 @@ export function PartyRoom({ roomCode, currentUserId }: { roomCode: string; curre
     }
   }, [errorMessage, dismissError]);
 
-  // Keep the local <audio> element in sync with the room's playback state.
-  useEffect(() => {
+  const syncAudio = useCallback((force = false) => {
     const audio = audioRef.current;
-    if (!audio || !playback) return;
-
-    const liveExpected = playback.isPlaying
-      ? playback.positionSeconds + (Date.now() - playback.asOf) / 1000
-      : playback.positionSeconds;
-
-    if (Math.abs(audio.currentTime - liveExpected) > 1.5) {
-      audio.currentTime = liveExpected;
-    }
-    if (playback.isPlaying) {
-      audio.play().catch(() => {});
-    } else {
+    if (!audio) return;
+    if (!currentTrack || !playback || status !== "connected") {
       audio.pause();
+      return;
     }
-  }, [playback, currentTrack?.previewUrl]);
+    if (force && audio.error) audio.load();
+    const expected = Math.max(0, playback.positionSeconds + (playback.isPlaying ? (Date.now() - playback.asOf) / 1000 : 0));
+    if (force || Math.abs(audio.currentTime - expected) > (playback.isPlaying ? 1.5 : 0.25)) {
+      audio.currentTime = expected;
+    }
+    if (!playback.isPlaying) { audio.pause(); return; }
+    if (audioIssue && !force) return;
+    void audio.play().catch(error => {
+      if (error.name !== "AbortError" && audio === audioRef.current)
+        setAudioIssue(error.name === "NotAllowedError" ? "Your browser paused room audio." : "Room audio couldn't start.");
+    });
+  }, [playback, currentTrack, status, audioIssue]);
+
+  useEffect(() => { syncAudio(); }, [syncAudio]);
+  useEffect(() => usePlayerStore.subscribe(state => {
+    const audio = audioRef.current;
+    if (state.isPlaying && audio && !audio.paused) {
+      audio.pause();
+      setAudioIssue("Room audio paused while your player is active.");
+    }
+  }), []);
 
   // Ticking display clock for the progress bar.
   useEffect(() => {
@@ -106,7 +119,8 @@ export function PartyRoom({ roomCode, currentUserId }: { roomCode: string; curre
   useEffect(() => {
     if (!isHost || !playback?.isPlaying) return;
     const interval = setInterval(() => {
-      if (audioRef.current) heartbeat(audioRef.current.currentTime);
+      const audio = audioRef.current;
+      if (audio && !audio.paused && !audio.seeking && audio.readyState >= 3) heartbeat(audio.currentTime);
     }, 5000);
     return () => clearInterval(interval);
   }, [isHost, playback?.isPlaying, heartbeat]);
@@ -118,7 +132,10 @@ export function PartyRoom({ roomCode, currentUserId }: { roomCode: string; curre
 
   return (
     <main className="page-shell mx-auto min-h-screen w-full max-w-5xl px-4 sm:px-6">
-      <audio ref={audioRef} src={currentTrack?.previewUrl} preload="auto" />
+      <audio key={currentTrack?.id} ref={audioRef} src={currentTrack?.previewUrl} preload="auto"
+        onPlaying={() => { usePlayerStore.getState().pause(); setAudioIssue(null); }}
+        onEnded={() => { if (isHost && playback?.isPlaying) skip(); }}
+        onError={() => setAudioIssue("The preview failed to load.")} />
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -143,6 +160,21 @@ export function PartyRoom({ roomCode, currentUserId }: { roomCode: string; curre
       </div>
 
       <section className="surface-card mb-6 p-5 sm:p-6">
+        {status !== "connected" && (
+          <div className="mb-4 flex items-center justify-between gap-3" role="status">
+            Waiting for the room connection.
+            <Button variant="outline" onClick={reconnect}>Reconnect</Button>
+          </div>
+        )}
+        {trackFailed && <Button onClick={() => void refetch()}>Retry loading track</Button>}
+        {status === "connected" && currentTrack && playback?.isPlaying && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm" role="status">
+            {audioIssue ?? "Following host playback"}
+            <Button size="sm" variant="outline" onClick={() => syncAudio(true)}>
+              {audioIssue ? "Resume room audio" : "Resync audio"}
+            </Button>
+          </div>
+        )}
         {currentTrack ? (
           <>
             <div className="flex items-center gap-3">
@@ -182,12 +214,12 @@ export function PartyRoom({ roomCode, currentUserId }: { roomCode: string; curre
               size="icon"
               className="rounded-full"
               onClick={() => (playback?.isPlaying ? pause() : play())}
-              disabled={!currentTrack}
+              disabled={!currentTrack || status !== "connected"}
               aria-label={playback?.isPlaying ? "Pause" : "Play"}
             >
               {playback?.isPlaying ? <Pause className="size-4" /> : <Play className="size-4" />}
             </Button>
-            <Button variant="outline" size="icon" onClick={skip} aria-label="Skip to next track">
+            <Button variant="outline" size="icon" onClick={skip} disabled={status !== "connected"} aria-label="Skip to next track">
               <SkipForward className="size-4" />
             </Button>
             {currentTrack && (

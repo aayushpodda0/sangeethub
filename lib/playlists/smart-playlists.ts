@@ -33,6 +33,9 @@ export async function refreshSmartPlaylist(playlistId: string, userId: string): 
 
   const tracks = await findSmartPlaylistTracks(parseRules(playlist.smartRules), userId);
   await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Playlist" WHERE id = ${playlistId} FOR UPDATE`;
+    const current = await tx.playlist.findUnique({ where: {id: playlistId}, select: { isSmart: true, smartRules: true } });
+    if (!current?.isSmart || JSON.stringify(current.smartRules) !== JSON.stringify(playlist.smartRules)) return;
     await tx.playlistTrack.deleteMany({ where: { playlistId } });
     if (tracks.length > 0) {
       await tx.playlistTrack.createMany({

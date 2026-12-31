@@ -23,7 +23,7 @@ SangeetHub is **not** a serverless/static app. Party rooms use Socket.IO on a cu
 | `NEXTAUTH_URL` | yes | Your public URL, e.g. `https://sangeethub.example.com` |
 | `NEXTAUTH_SECRET` | yes | `openssl rand -base64 32`. The server **refuses to start** in production if this is missing, still the `.env.example` placeholder, or under 32 chars |
 | `PORT` | no | Default 3000 |
-| `APP_HOSTNAME` | no | Default `localhost`. Don't use `HOSTNAME` — hosts set that to a container id |
+| `APP_HOSTNAME` | no | Bind address. Unset listens on all interfaces. Set `127.0.0.1` for a local-only preview. |
 | `SEED_ADMIN_PASSWORD` | only if seeding | Required when running the seed |
 | `SEED_LISTENER_PASSWORD` | only if seeding | Required when running the seed |
 
@@ -42,7 +42,7 @@ never seed a production database with demo accounts.
 
 ## Migrations
 
-The repository includes a four-migration chain:
+The repository includes a five-migration chain:
 
 1. `0_init` — the pre-preferences/pre-smart-playlists schema baseline, including the current
    collaboration activity enum values.
@@ -50,8 +50,12 @@ The repository includes a four-migration chain:
 3. `20261022160000_add_smart_playlists`
 4. `20261101040000_add_collaborator_activity_values` — forward-only compatibility for existing
    databases whose original enum predates collaborator activity values; no-op on fresh baselines.
+5. `20261231120400_playback_sessions` adds nullable `playbackId` (UUID) and `listenedMs` (integer)
+   to `RecentlyPlayed` with a unique index on user and playback ID. Historical rows keep null values.
+   Apply before starting the updated app. Back up and verify the baseline first. Old browser tabs
+   posting only a track ID must reload. Roll back the app separately and retain the added columns.
 
-The chain was verified with `prisma migrate deploy` against a fresh isolated PostgreSQL database,
+The original four migrations were verified with `prisma migrate deploy` against a fresh isolated PostgreSQL database,
 and the restored existing-database clone reached zero schema diff after the compatibility migration.
 After that, every schema change is `npx prisma migrate dev --name <change>` locally and
 `npm run db:deploy` on the server.

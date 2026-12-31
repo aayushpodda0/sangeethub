@@ -20,7 +20,7 @@ export function Providers({ children, session }: PropsWithChildren<{ session?: S
           <PlayerShell>
             <AppShell>{children}</AppShell>
           </PlayerShell>
-          <Toaster richColors />
+          <Toaster richColors position="top-right" />
         </QueryClientProvider>
       </ThemeProvider>
     </SessionProvider>

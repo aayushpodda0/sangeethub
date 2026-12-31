@@ -26,9 +26,11 @@ export class DeterministicRecommendationService implements RecommendationService
 
     const scored = candidates.map((track) => {
       const reasons = buildReasons(track, context);
-      const languageBonus = context.languagePreferences.includes(track.language) ? 8 : 0;
-      const totalScore = reasons.reduce((sum, r) => sum + r.weight, 0) + languageBonus;
-      const bestReason = reasons.reduce((best, r) => (r.weight > best.weight ? r : best), reasons[0]);
+      const totalScore = reasons.reduce((sum, r) => sum + r.weight, 0);
+      const bestReason = reasons.reduce(
+        (best, r) => (r.weight > best.weight ? r : best),
+        reasons[0],
+      );
 
       return {
         trackId: track.id,
@@ -37,6 +39,8 @@ export class DeterministicRecommendationService implements RecommendationService
       };
     });
 
-    return scored.sort((a, b) => b.score - a.score).slice(0, 12);
+    return scored
+      .sort((a, b) => b.score - a.score || a.trackId.localeCompare(b.trackId))
+      .slice(0, 12);
   }
 }

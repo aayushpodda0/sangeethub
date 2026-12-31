@@ -84,11 +84,11 @@ export const updatePlaylistSchema = z.object({
 });
 
 export const addTrackSchema = z.object({
-  trackId: z.string().min(1, "trackId is required"),
+  trackId: z.string().trim().min(1, "trackId is required").max(128),
 });
 
 export const reorderTracksSchema = z.object({
-  orderedPlaylistTrackIds: z.array(z.string()).min(1, "At least one track id is required"),
+  orderedPlaylistTrackIds: z.array(z.string().min(1).max(128)).min(1, "At least one track id is required"),
 });
 
 export const updateCollaboratorSchema = z.object({

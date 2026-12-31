@@ -1,6 +1,12 @@
 @import "tailwindcss";
 
 :root {
+  --space-section: clamp(2rem, 4vw, 3.25rem);
+  --space-gutter: clamp(1rem, 3vw, 3rem);
+  --control-size: 2.75rem;
+  --motion-quick: 180ms;
+  --ease-surface: cubic-bezier(.2,.7,.2,1);
+  --heading-size: clamp(1.45rem, 2.3vw, 1.9rem);
   --background: #100e0d;
   --foreground: #f6efe7;
   --muted: #241c18;
@@ -145,4 +151,156 @@ select:focus-visible {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+:root[data-theme="light"] {
+  --background: #fffaf5;
+  --foreground: #261b27;
+  --muted: #f4eae5;
+  --muted-foreground: #705e62;
+  --card: #fff4eb;
+  --border: #e7d6cd;
+  --input: #fff;
+  --accent: #a83d15;
+  --color-accent-soft: #a83d151a;
+  --surface-elevated: #fff;
+  --shadow-surface: 0 14px 36px -24px #60181844;
+}
+
+.media-heading {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: var(--heading-size);
+  line-height: 1.2;
+  letter-spacing: -.035em;
+  font-weight: 500;
+}
+
+.guest-landing {
+  --preview-muted: #c4becb;
+  --preview-accent: #ffa274;
+}
+
+.preview-moon,
+:root[data-theme="light"] .preview-sun {
+  display: none;
+}
+:root[data-theme="light"] .preview-moon {
+  display: block;
+}
+
+/* The preview defaults to a dark stage and respects an explicit light choice. */
+:root[data-theme="light"] .guest-landing {
+  --preview-muted: #584856;
+  --preview-accent: #9c370c;
+  background: #fff7ef;
+  color: #271b2b;
+}
+:root[data-theme="light"] .guest-landing :is(header, section, [role="group"], nav a) {
+  border-color: #371a371f;
+}
+:root[data-theme="light"] .guest-landing :is([aria-pressed="true"], section[aria-label="Afterglow preview"]) {
+  background-color: #3415310a;
+}
+:root[data-theme="light"] .guest-landing a {
+  color: #622b24;
+}
+:root[data-theme="light"] .guest-landing a:hover {
+  color: var(--preview-accent);
+  text-decoration: underline;
+}
+:root[data-theme="light"] .guest-landing nav button:hover {
+  background-color: #34153112;
+}
+:root[data-theme="light"] .guest-landing canvas {
+  filter: contrast(1.25) saturate(1.35);
+}
+
+.home-feed {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: var(--space-section);
+  max-width: 90rem;
+  margin-inline: auto;
+  padding: 1.5rem var(--space-gutter) 4rem;
+}
+.home-feed > header { margin-bottom: calc(1.5rem - var(--space-section)); }
+.listening-banner {
+  padding: clamp(2rem,4vw,4rem) clamp(1.25rem,4vw,4rem);
+  border-radius: var(--radius-xl);
+  background: linear-gradient(90deg,#1c0e21ee,#24142780 42%,transparent 68%),
+    url("/listening-hills.webp") center 40% / cover #26152a;
+  color: #fff8eb;
+  box-shadow: var(--shadow-surface);
+}
+.mix-play, .cover-play, .media-control, .cover-frame > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--control-size);
+  height: var(--control-size);
+  border-radius: 100%;
+  transition: transform var(--motion-quick) var(--ease-surface), background-color var(--motion-quick);
+}
+.media-control:disabled { opacity: .38; }
+.media-control:enabled:hover { background-color: var(--muted); }
+.media-rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max(10rem, calc((100% - 4 * var(--rail-gap)) / 5));
+  --rail-gap: clamp(.85rem, 1.55vw, 1.6rem);
+  gap: var(--rail-gap);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: .4rem;
+  scrollbar-width: none;
+  padding: .4rem;
+  margin: -.4rem;
+}
+.media-rail > li { scroll-snap-align: start; min-width: 0; }
+.cover-frame { position: relative; }
+.cover-frame > a { display: block; border-radius: var(--radius-md); overflow: hidden; }
+.cover-frame > a > div { transition: transform var(--motion-quick) var(--ease-surface); }
+.cover-frame:hover > a > div { transform: scale(1.045); }
+.cover-frame > button {
+  position: absolute;
+  bottom: .7rem;
+  right: .7rem;
+  border: 0;
+  color: #241327;
+  background: #fff8ef;
+  box-shadow: 0 .3rem 1rem #1b0e2244;
+}
+.cover-frame > button svg { fill: currentColor; }
+.mix-play {
+  width: auto;
+  border-radius: 999px;
+  padding-inline: 1.35rem;
+  gap: .55rem;
+  color: #230f17;
+  background: #ffa16b;
+  font-weight: 800;
+  font-size: .9rem;
+}
+.mix-play:hover, .cover-frame > button:hover { background: #ffb58a; transform: translateY(-2px); }
+.home-feed button:enabled { cursor: pointer; }
+.home-feed :is(button, a, input) { scroll-margin-block: 2rem 12rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .media-rail { scroll-behavior: smooth; }
+}
+@media (max-width: 40rem), (min-width: 48rem) and (max-width: 56rem) {
+  .listening-banner {
+    padding-top: 9rem;
+    padding-bottom: 1.5rem;
+    background: linear-gradient(0deg,#1d1224 30%, #221223aa 53%, transparent 83%),
+      url("/listening-hills.webp") 78% 0 / auto 15rem no-repeat #1d1224;
+  }
+  .listening-banner a, .mix-play { padding-inline: .85rem; font-size: .8rem; }
+  .media-rail { grid-auto-columns: max(9.5rem,43%); }
+}
+@media (max-width: 24rem) {
+  .home-feed .media-heading { font-size: 1.2rem; }
+  .home-feed li:has(> .font-display) { gap: .35rem; }
+  .home-feed li > .font-display { width: 1rem; }
+  .listening-banner { padding-inline: 1rem; }
+  .listening-banner a, .mix-play { padding-inline: .65rem; gap: .3rem; }
 }

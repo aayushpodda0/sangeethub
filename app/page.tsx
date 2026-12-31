@@ -1,39 +1,36 @@
 import Link from "next/link";
-
+import { AudioLines } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
+import { GuestPreview } from "@/components/player/guest-preview";
 
 export default function Home() {
   return (
-    <div className="relative min-h-screen overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,_var(--color-accent-soft),_transparent_45%)]" />
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-        <span className="text-xl font-semibold tracking-tight">SangeetHub</span>
-        <ThemeToggle />
-      </header>
-      <main className="mx-auto flex max-w-4xl flex-col items-start gap-6 px-4 py-12 sm:px-6 sm:py-20">
-        <span className="rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">
-          Portfolio-ready music discovery platform
-        </span>
-        <h1 className="text-balance text-4xl font-semibold tracking-tight sm:text-5xl">
-          Discover music with clarity, context, and collaboration.
-        </h1>
-        <p className="max-w-2xl text-pretty text-muted-foreground">
-          SangeetHub helps you discover multilingual and regional music through transparent
-          recommendations, better playlist organization, and collaborative listening experiences.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <Button asChild>
-            <Link href="/signup">Get started</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/login">Sign in</Link>
-          </Button>
-          <Button asChild variant="ghost">
-            <Link href="/home">Open demo home</Link>
-          </Button>
-        </div>
-      </main>
+    <div className="guest-landing relative min-h-svh overflow-hidden bg-[#0b0a10] text-[#fff7ef]">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,var(--color-accent-soft),transparent_45%)] opacity-25" />
+      <div className="relative mx-auto max-w-345 px-5 sm:px-10 lg:px-16">
+        <header className="flex h-20 items-center justify-between gap-3 border-b border-white/10 sm:h-24">
+          <span className="flex items-center gap-2 text-lg font-extrabold tracking-tight sm:text-[22px]">
+            <AudioLines className="size-7 text-[#ff9565] sm:size-9" strokeWidth={2.6} aria-hidden />
+            SangeetHub
+          </span>
+          <nav
+            className="flex items-center gap-3 text-sm font-semibold sm:gap-6"
+            aria-label="Account"
+          >
+            <ThemeToggle darkByDefault />
+            <Link href="/login" className="hover:text-(--preview-accent)">
+              Sign in
+            </Link>
+            <Link
+              href="/signup"
+              className="hidden rounded-full border border-white/25 px-5 py-2.5 hover:bg-white/10 sm:block"
+            >
+              Get started
+            </Link>
+          </nav>
+        </header>
+        <GuestPreview />
+      </div>
     </div>
   );
 }
