@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AudioLines,
   BarChart3,
   Compass,
   Home,
@@ -55,11 +56,8 @@ function Brand() {
       href="/home"
       className="flex items-center gap-2.5 rounded-lg px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >
-      <span
-        aria-hidden
-        className="size-8 rounded-full bg-(image:--gradient-sunset) shadow-[0_6px_20px_-6px_rgba(242,84,45,0.6)]"
-      />
-      <span className="font-display text-xl font-medium tracking-tight">SangeetHub</span>
+      <AudioLines aria-hidden className="size-8 text-accent" strokeWidth={2.6} />
+      <span className="text-xl font-extrabold tracking-tight">SangeetHub</span>
     </Link>
   );
 }
@@ -214,13 +212,17 @@ export function AppShell({ children }: PropsWithChildren) {
     <>
       <aside
         aria-label="Sidebar"
-        className="fixed left-0 top-0 z-30 hidden w-60 flex-col border-r border-border bg-background px-3 pb-4 pt-6 md:flex"
+        className="fixed left-0 top-0 z-30 hidden w-60 flex-col overflow-y-auto border-r border-border bg-card px-4 pb-4 pt-7 md:flex"
         style={{ bottom: hasTrack ? PLAYER_BAR_HEIGHT : 0 }}
       >
         <Brand />
         <nav aria-label="Primary" className="mt-8 flex flex-col gap-1">
           {PRIMARY_NAV.map((item) => (
-            <SidebarLink key={item.href} item={item} pathname={pathname} />
+            <div key={item.href}>
+              {item.href === "/library" && <p className="eyebrow px-3 pt-7 pb-3">Your space</p>}
+              {item.href === "/home" && <p className="eyebrow px-3 pb-3">Explore</p>}
+              <SidebarLink item={item} pathname={pathname} />
+            </div>
           ))}
         </nav>
 

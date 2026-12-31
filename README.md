@@ -19,6 +19,19 @@ Switch between Orbit, Waves and Globe while it plays. Guest listening stays out 
 
 [Desktop](docs/screenshots/preview-1280.png) · [Mobile](docs/screenshots/preview-375.png) · [Light theme](docs/screenshots/preview-light.png)
 
+## Signed-in home
+
+Visit `/home` after signing in. **Play mix** loads the visible recommendations in order
+into the persistent player. Each pick has a short reason. Open its options for details,
+queue actions or the track page. The mix reflects the current ranking when Home loads.
+New listeners see a catalog selection and a shortcut to preferences.
+
+Recently played shows up to six distinct tracks from the last 100 plays. Album playback
+uses the same track order as the album page. Use the arrows, keyboard focus or a swipe to
+browse each row. The search field shares the existing player across navigation.
+
+[Desktop dashboard](docs/screenshots/home-1440.png) · [Mobile dashboard](docs/screenshots/home-390.png) · [Light theme](docs/screenshots/home-light.png)
+
 ## Features
 
 - **Public preview** - play Afterglow directly on `/`, with a seekable timeline, mute,

@@ -21,6 +21,7 @@ export type RecommendationResult = {
 
 export type RecommendationContext = {
   userId: string;
+  recentTrackIds?: string[];
   favoriteArtistIds: string[];
   topGenreSlugs: string[];
   languagePreferences: LanguageCode[];

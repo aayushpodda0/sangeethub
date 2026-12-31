@@ -7,7 +7,7 @@ export default function Home() {
   return (
     <div className="guest-landing relative min-h-svh overflow-hidden bg-[#0b0a10] text-[#fff7ef]">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,var(--color-accent-soft),transparent_45%)] opacity-25" />
-      <div className="relative mx-auto max-w-[1380px] px-5 sm:px-10 lg:px-16">
+      <div className="relative mx-auto max-w-345 px-5 sm:px-10 lg:px-16">
         <header className="flex h-20 items-center justify-between gap-3 border-b border-white/10 sm:h-24">
           <span className="flex items-center gap-2 text-lg font-extrabold tracking-tight sm:text-[22px]">
             <AudioLines className="size-7 text-[#ff9565] sm:size-9" strokeWidth={2.6} aria-hidden />

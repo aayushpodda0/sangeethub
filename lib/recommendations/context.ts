@@ -41,6 +41,7 @@ export async function buildRecommendationContext(
       orderBy: { playedAt: "desc" },
       take: 100,
       select: {
+        trackId: true,
         track: {
           select: {
             language: true,
@@ -83,6 +84,7 @@ export async function buildRecommendationContext(
 
   return {
     userId,
+    recentTrackIds: [...new Set(recentlyPlayed.map((play) => play.trackId))].slice(0, 6),
     favoriteArtistIds: [...favoriteArtistIds],
     topGenreSlugs: [...new Set([...explicitPreferences.genres, ...topN(genreCounts, 5)])].slice(
       0,

@@ -47,7 +47,7 @@ export interface MusicProvider {
   getTrackPlaybackMetadata(trackId: string): Promise<TrackPlaybackMetadata | null>;
   getTrendingTracks(limit?: number): Promise<ProviderTrack[]>;
   getFeaturedArtists(limit?: number): Promise<ArtistSummary[]>;
-  getNewReleases(limit?: number): Promise<AlbumSummary[]>;
+  getNewReleases(limit?: number): Promise<MusicAlbum[]>;
   getIndependentArtists(limit?: number): Promise<ArtistSummary[]>;
   getLanguageCounts(): Promise<LanguageCount[]>;
   discoverTracks(filters: DiscoverFilters, limit?: number): Promise<ProviderTrack[]>;

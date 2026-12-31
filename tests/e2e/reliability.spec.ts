@@ -16,6 +16,22 @@ async function signup(request: APIRequestContext) {
   expect((await (await request.get("/api/auth/session")).json()).user.email).toBe(email);
 }
 
+test("new listeners get catalog picks without invented history", async ({ page }) => {
+  await signup(page.request);
+  await page.goto("/home");
+  await expect(page.getByRole("heading", { name: "Discovery mix" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Set preferences" })).toHaveAttribute("href", "/onboarding");
+  await expect(page.getByRole("region", { name: "Recently played" })).toHaveCount(0);
+  const picks = page.getByRole("region", { name: "Popular picks" });
+  const like = picks.locator('button[aria-label^="Like "]').first();
+  const label = await like.getAttribute("aria-label");
+  const duplicates = page.getByRole("button", { name: label!, exact: true });
+  await expect(duplicates).toHaveCount(2);
+  await like.click();
+  await expect(duplicates.last()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/^Liked:/)).toBeVisible();
+});
+
 test("independent listeners can collaborate without losing appends or duplicating tracks", async ({
   page,
   browser,

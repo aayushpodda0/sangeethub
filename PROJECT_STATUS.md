@@ -4,7 +4,27 @@ Single source of truth for completion. **Evidence levels:** *Automated* = covere
 *Manual* = verified by the owner running the app; *Unverified* = implemented but not yet checked.
 Don't move something to Completed without evidence.
 
-## Current work (1 January 2027)
+## Phase 2 — Signed-in home
+
+Starting point: `79327e6`. The new dashboard uses the existing recommendation service,
+MusicProvider, library endpoints and persistent queue. Recently played reuses the
+recommendation history read. New releases include ordered tracks and use one batched
+saved-album lookup. Mixes are computed on page load. The dashboard adds no tables,
+migrations, dependencies or background jobs.
+
+The home design pairs original landscape artwork with light and dark theme tokens,
+responsive shelves, a grouped sidebar, accessible track dialogs, and route-specific
+loading and error states. The mobile navigation remains available alongside the player.
+
+**Verification** — Production build, typecheck, lint, 247 Vitest tests and 14 Chromium
+journeys passed on Windows with isolated PostgreSQL. Dashboard coverage includes
+empty listening history, matching favorites across duplicate cards, mix and album
+playback, keyboard save, dialog dismissal, horizontal scrolling and search navigation
+with the persistent player. At 320px the ranked list initially forced horizontal overflow.
+The layout now constrains its grid column. Checks cover 320, 390, 768, 1024 and 1440px.
+Physical devices, other browser engines and third-party media availability remain unverified.
+
+## Previous milestone (1 January 2027)
 
 **Phase 0** began on `main` at `2d9158d`. The checkout lacked 42 tracked files, including
 the API routes, auth forms, detail pages and all four migrations. Restored those paths from Git
@@ -63,8 +83,7 @@ Verification used `npm run db:generate`, `npm run db:deploy`, `npm run db:seed` 
 databases, `npm run test -- --maxWorkers=3`, `npm run lint`, `npm run typecheck`,
 `npm run build` and `npm run test:e2e -- --workers=1` with `E2E_PRODUCTION=1`.
 The local preview uses `npm start` with a loopback bind address. Visit `/` and choose
-**Play preview**. Use a fresh test account for signed-in features. The dashboard redesign
-is the next milestone.
+**Play preview**. Use a fresh test account for signed-in features.
 
 ### Historical feature inventory
 
@@ -95,7 +114,7 @@ current browser run are from this work session.
 | Stage 1/2 UI consistency pass: default Discover results/reset/error state, artwork-led recommendation and playlist cards, queue artwork, actionable library empties, insights hierarchy, player loading announcement, short demo-preview labeling | Automated (typecheck, lint, affected component/player tests); browser responsive review Unverified |
 
 ## Current phase
-Phase 1 core reliability. The authenticated dashboard redesign starts after the owner reviews this milestone.
+Phase 2 covers the design system, navigation and authenticated dashboard.
 
 ## In progress
 - UI polish: shared tokens, focus states, artwork fallback treatment, search, library, playlists, home,
@@ -117,7 +136,7 @@ Phase 1 core reliability. The authenticated dashboard redesign starts after the 
 
 ## Technical Debt
 - The sidebar stops above the player bar using a constant (`PLAYER_BAR_HEIGHT` in `components/shell/app-shell.tsx`); if the player bar's height changes, update it.
-- The guest preview has a light theme check. Other pages still need a full light theme review.
+- The guest preview and dashboard have light theme checks. Other pages still need a full light theme review.
 - Demo audio clips are only 3, 6 and 9 seconds long, so demo tracks are listed with those true durations. Longer clips remain deferred until a legally verified source and attribution are documented.
 - Playlist authorization still loads playlist track relations alongside permission data; separate catalog
   hydration is now separated through `MusicService`; persistence entries remain available for authorization.
@@ -171,7 +190,7 @@ Phase 1 core reliability. The authenticated dashboard redesign starts after the 
   uncommitted in the working tree and must be reviewed/committed before deployment.
 
 ## Future Features (intentionally deferred)
-Next comes the authenticated dashboard and design system. Then evolve the expanded player,
+Next comes Phase 3, the expanded player. Later milestones cover
 cross-language discovery and feedback, social listening, private reports and profiles, and
 production verification. Keep the existing player, MusicProvider and single-server architecture.
 

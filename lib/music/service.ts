@@ -99,9 +99,12 @@ export class MusicService implements MusicProvider {
     });
   }
 
-  async getNewReleases(limit = 6): Promise<AlbumSummary[]> {
+  async getNewReleases(limit = 6): Promise<MusicAlbum[]> {
     return prisma.album.findMany({
-      include: { primaryArtist: true },
+      include: {
+        primaryArtist: true,
+        tracks: { include: TrackInclude, orderBy: { title: "asc" } },
+      },
       orderBy: [{ releaseDate: "desc" }],
       take: limit,
     });
