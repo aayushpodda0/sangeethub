@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 
 const DEMO_EMAIL = "listener@sangeethub.local";
 const DEMO_PASSWORD = process.env.SEED_LISTENER_PASSWORD;
-if (!DEMO_PASSWORD) throw new Error("Set SEED_LISTENER_PASSWORD before running authenticated E2E tests.");
+if (!DEMO_PASSWORD)
+  throw new Error("Set SEED_LISTENER_PASSWORD before running authenticated E2E tests.");
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/login");
@@ -13,6 +14,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("searches the catalog and plays a result from the persistent player", async ({ page }) => {
+  // Real, local audio keeps browser coverage independent of third-party demo URLs.
+  await page.route("https://samplelib.com/**", (route) =>
+    route.fulfill({
+      path: "public/afterglow.mp3",
+      contentType: "audio/mpeg",
+    }),
+  );
   await page.goto("/search");
 
   const searchInput = page.getByLabel("Search music");
@@ -31,6 +39,14 @@ test("searches the catalog and plays a result from the persistent player", async
   await expect(playerBar).toBeVisible();
   await expect(playerBar.getByText(firstTitle)).toBeVisible();
   await expect(playerBar.getByRole("button", { name: /^pause/i })).toBeVisible();
+  await expect
+    .poll(async () => Number(await playerBar.getByLabel("Seek", { exact: true }).inputValue()))
+    .toBeGreaterThan(0);
+  await playerBar.getByRole("button", { name: "Next track" }).click();
+  await expect(playerBar.getByText(firstTitle)).toHaveCount(0);
+  await expect
+    .poll(async () => Number(await playerBar.getByLabel("Seek", { exact: true }).inputValue()))
+    .toBeGreaterThan(0);
 });
 
 test("shows a no-results state for a nonsense query", async ({ page }) => {

@@ -4,7 +4,72 @@ Single source of truth for completion. **Evidence levels:** *Automated* = covere
 *Manual* = verified by the owner running the app; *Unverified* = implemented but not yet checked.
 Don't move something to Completed without evidence.
 
-## Completed
+## Current work (1 January 2027)
+
+**Phase 0** began on `main` at `2d9158d`. The checkout lacked 42 tracked files, including
+the API routes, auth forms, detail pages and all four migrations. Restored those paths from Git
+with the owner's approval. Kept the existing Socket.IO loopback change and landing gradient.
+The supplied landing page's TypeScript suppression failed lint and was removed. The owner
+authorized a checkpoint on `wip/phase-1-reliability`. The local preview uses a separate
+temporary database. The original database is unchanged.
+
+At baseline, none of the eight previous updates was integrated. Spectrum, the preview MP3 and the public
+Playwright spec were missing entirely. The other five files still lacked those changes.
+The rebuilt landing page uses a **new** 32-second Sound instrumental called Afterglow.
+The historical ZIP and its audio were unavailable. The main application still uses the existing
+fictional catalog and its development preview URLs.
+
+**Baseline evidence.** Initially all five scripts failed because the installed tools were
+incomplete. Reinstalled from the lockfile and regenerated Prisma and Next route types.
+The recovered baseline in a separate Git copy passed 235 tests in 23 files. The earlier build
+stopped on a Next.js warning after compilation. Applied Next.js and eslint-config-next 16.4.6.
+Three cloud-backed Playwright files appeared as links to Node and were skipped. Rewriting their
+contents as regular files restored discovery. Historical results below are retained for context.
+
+### Phase 1 decisions and verification
+
+| Area | Behavior and evidence |
+|---|---|
+| Guest playback | Real local MP3, Web Audio frequency analysis and projected canvas geometry. Orbit, Waves and Globe stop animating while paused, hidden, offscreen or in reduced motion. No history writes. |
+| Catalog player | One active media element per play. Queue entries retain occurrence identity even for equal IDs. Manual Next advances in repeat-one. Natural endings start a new play for repeat-one or a wrapped queue. Source errors stop for an explicit retry. |
+| History and insights | The media clock counts positive deltas while playing. Seeking discards the previous anchor. Cumulative samples share a UUID. A unique user/session index, insert-once semantics and conditional updates prevent duplicates and backwards updates. Older plays count toward activity, with unknown time omitted. The latest 1,000 plays form an explicit UTC window. |
+| Playlists | PostgreSQL row lock on the parent serializes writes. Check permissions and duplicates inside the transaction. Append at maximum position plus one. Leave gaps after removals and reorder via temporary negative positions. Smart and disabled collaboration permissions apply to removals too. |
+| Discovery | Rules surface actual genre, mood, activity, favorite artist, recent album, language or catalog popularity signals. Language contributes eight points once. Candidate ordering and tie breaks are deterministic. |
+| Data access | Home reuses a preferences read and selects only display names for playlist owners. Library hydrates liked and recent tracks together. Party queue broadcasts hydrate once, with votes projected per recipient. Playlist writes avoid fetching the full detail view. |
+| Social playback | Socket.IO passes parsed request cookies to NextAuth. The Next request adapter loads after the custom server initializes. Clients rejoin on reconnect, pause on disconnect and expose retry and resync controls. Heartbeats skip paused audio and cannot restart paused rooms. |
+
+**Database change.** `20261231120400_playback_sessions` adds nullable UUID and millisecond
+columns and a unique index to RecentlyPlayed. No backfill. Prisma migrate dev refused a
+noninteractive unique-index prompt, so Prisma migrate diff generated the SQL against an isolated
+four-migration database. Reviewed the SQL, applied it there with migrate deploy and verified zero
+schema diff. All 33 historical plays retained their original field values, with both new
+columns null. Also applied all five migrations to fresh temporary PostgreSQL 19 databases.
+Always migrate before seeding or using the new client. An early seed against the old test schema
+failed on the missing column. New test databases were migrated before seeding.
+
+**Current test evidence.** Typecheck, lint, production build and 247 Vitest tests across 24
+files passed. The API suite mocks Prisma and the Socket.IO tests use real clients with a fake
+database and authentication. Chromium uses the real custom Node server, credentials sessions
+and isolated PostgreSQL. Test interception supplies the local preview to exercise audio decoding
+without relying on remote catalog clips. Blocked autoplay and failed media are simulated.
+All 12 Chromium tests passed on a fresh migrated and seeded database. Two independent
+browser contexts exercised party synchronization and reconnection. The Socket.IO voting
+test now awaits each add broadcast before voting, fixing an intermittent stale event read.
+See the [desktop](docs/screenshots/preview-1280.png), [mobile](docs/screenshots/preview-375.png)
+and [light](docs/screenshots/preview-light.png) screenshots. The preview was checked at
+320, 375, 390, 768, 1024, 1280 and 1440 CSS pixels.
+
+Verification used `npm run db:generate`, `npm run db:deploy`, `npm run db:seed` on isolated
+databases, `npm run test -- --maxWorkers=3`, `npm run lint`, `npm run typecheck`,
+`npm run build` and `npm run test:e2e -- --workers=1` with `E2E_PRODUCTION=1`.
+The local preview uses `npm start` with a loopback bind address. Visit `/` and choose
+**Play preview**. Use a fresh test account for signed-in features. The dashboard redesign
+is the next milestone.
+
+### Historical feature inventory
+
+The evidence in this table includes earlier owner walkthroughs. Only the results above and the
+current browser run are from this work session.
 
 | Area | Evidence |
 |---|---|
@@ -15,7 +80,7 @@ Don't move something to Completed without evidence.
 | Playlists: CRUD, reorder, folders, public/private | Automated (authorization + validation); UI Manual |
 | Collaboration: invites (accept/decline), contributor/moderator permissions, collaborator management, activity feed | Automated (≈40 API tests: every mutating route rejects anonymous; owner/moderator/contributor/stranger matrix; invalid/expired/duplicate/owner tokens) |
 | Recommendations (rule-based + explanations) | Automated (scoring/explanations); DB query layer Manual |
-| Party rooms: join, shared votable queue, host-only controls, synced playback | Automated (11 tests: real Socket.IO server + 2 clients, in-memory DB); **real multi-browser sync Unverified** |
+| Party rooms: join, shared votable queue, host-only controls, synced playback | Handler/API coverage exists; the 11 real Socket.IO integration tests are currently blocked by sandbox loopback `EACCES`; **real multi-browser sync Unverified** |
 | Like / follow / save-album / add-to-queue / add-to-playlist actions on track, album, artist pages and track lists | Automated (15 component tests: optimistic update, rollback on failure, double-click guard, 409 handling, outside-click/Escape dismissal; plus API tests) |
 | Demo catalog: 19 fictional artists, 19 albums, 57 tracks across all 9 languages, generated cover art, seeded demo-listener history/likes/follows | Automated (10 integrity tests: unique slugs, valid enums, references resolve, every language covered, durations match audio) ; reseed itself Manual |
 | Similar tracks (explainable weighted scoring) | Automated |
@@ -30,8 +95,7 @@ Don't move something to Completed without evidence.
 | Stage 1/2 UI consistency pass: default Discover results/reset/error state, artwork-led recommendation and playlist cards, queue artwork, actionable library empties, insights hierarchy, player loading announcement, short demo-preview labeling | Automated (typecheck, lint, affected component/player tests); browser responsive review Unverified |
 
 ## Current phase
-Phase 2 complete; music-provider boundary and API authorization hardening are automated. UI changes are
-code-verified below; browser visual review remains manual.
+Phase 1 core reliability. The authenticated dashboard redesign starts after the owner reviews this milestone.
 
 ## In progress
 - UI polish: shared tokens, focus states, artwork fallback treatment, search, library, playlists, home,
@@ -42,15 +106,18 @@ code-verified below; browser visual review remains manual.
 - Browser verification of the full-screen player on desktop, tablet, and mobile, including real audio playback, navigation persistence, queue dismissal, and touch targets.
 - Artwork now renders on track/album/artist pages, track lists, search, library, discover, playlist rows,
   home sidebar, player bar, playlist detail, and party current-track surfaces.
-- Playwright passed 7/7 in the isolated database setup with `SEED_LISTENER_PASSWORD` supplied out of band.
-- Loading/empty/error-state pass verified in a browser on every page (implemented in code, not visually verified).
+- Verify loading, empty and error states on remaining pages.
 
-## Known Bugs
-- None known. (A party-queue add failure after removals/skips and a server crash on malformed socket payloads were found and fixed in this audit — see Last Audit.)
+## Known limits
+- The guest preview is separate from catalog playback. Party playback and guest previews do not feed private history.
+- A browser crash, a lost final request or the short interval before a seek can undercount playback.
+  Client timing is self-reported. It is suitable for personal insights, not billing or royalties.
+- Large libraries still need pagination. Profile larger data before changing substring search indexes,
+  candidate limits or the recommendation algorithm. No representative load benchmark has been run.
 
 ## Technical Debt
 - The sidebar stops above the player bar using a constant (`PLAYER_BAR_HEIGHT` in `components/shell/app-shell.tsx`); if the player bar's height changes, update it.
-- Light mode has tokens but has never been reviewed visually.
+- The guest preview has a light theme check. Other pages still need a full light theme review.
 - Demo audio clips are only 3, 6 and 9 seconds long, so demo tracks are listed with those true durations. Longer clips remain deferred until a legally verified source and attribution are documented.
 - Playlist authorization still loads playlist track relations alongside permission data; separate catalog
   hydration is now separated through `MusicService`; persistence entries remain available for authorization.
@@ -61,10 +128,6 @@ code-verified below; browser visual review remains manual.
 - Discover UI now imports the filter constants from `lib/music/taxonomy.ts`.
 - Private playlists return 403 rather than 404 (reveals that an unguessable id exists).
 - UI has not yet had a full desktop/tablet/mobile browser review after the latest refinement pass.
-- The Stage 1/2 refinement pass is implemented, but browser screenshots and console/network inspection remain unverified because no browser page was available in the current session.
-- Current validation: typecheck and lint pass; affected UI/player tests pass (37 tests). The full
-  Vitest run remains affected by the existing Socket.IO integration timeouts (224 passed, 11 timed
-  out), and the production build is blocked by a Windows/OneDrive `.next` directory lock.
 - New-user onboarding and Profile taste editing have not yet had a manual browser walkthrough.
 - Feature 2 Now Playing currently initializes its like control from `/api/library`; the brief initial unliked state before that request resolves is functional but could be refined with a dedicated favorite-state endpoint.
 - Now Playing shares the dedicated `/tracks/:id` URL; other share controls retain current-page behavior.
@@ -75,27 +138,22 @@ code-verified below; browser visual review remains manual.
 1. The source local database still reports `0_init` as unapplied. A verified backup and isolated
    clone were created; the documented baseline resolution and `db:deploy` procedure passed on the
    clone. The source database was not modified.
-2. The isolated Playwright suite now passes 7/7 tests with out-of-band seed credentials. It covers
-   login, protected-route behavior, search, playback trigger, playlist creation/addition, and empty
-   states. Smart-playlist, sharing metadata, party-room, and full-screen-player browser workflows
-   remain unverified because no corresponding E2E specs exist.
+2. Browser verification still needs real devices, other browser engines, public social previews,
+   and actual deployment transport. Keep the demo catalog private until licensing is verified.
 3. Needs a host with a long-running Node process + WebSocket support + Postgres (not Vercel/serverless). See `docs/DEPLOYMENT.md`.
 4. Staging secrets: real `NEXTAUTH_SECRET` (server refuses to start otherwise), `NEXTAUTH_URL`, and managed Postgres.
-5. No critical, high, moderate, or low production dependency vulnerabilities remain after the
-   `deepmerge-ts@8.0.2` root override. Prisma remains 6.19.3; a Prisma 7 migration is not required
-   for the current clean audit and would be a separate reviewed project. from 1 critical + 7 high findings to 3 high Prisma 6 findings
-   (`prisma`, `@prisma/config`, `deepmerge-ts`). The available Prisma 7.10.1 fix is a major
-   migration and remains unaccepted until compatibility work is reviewed.
+5. Recheck production dependency advisories at release. The earlier audit below is historical.
 
-## Release gate evidence (2026-11-01, evaluated commit `49298ba` plus current uncommitted polish)
+## Historical release gate evidence (2026-11-01, commit `49298ba` plus local changes at that time)
 
 - Dependency upgrades: Next.js and `eslint-config-next` 16.4.3; Zod 4.6.7; Socket.IO 4.8.4;
   Engine.IO 6.6.11; source-map-js 1.2.2; Prisma client/CLI remain 6.19.3.
 - `npm audit --omit=dev --json`: 0 critical, 0 high, 0 moderate, 0 low after the
   `deepmerge-ts@8.0.2` override. Prisma and `@prisma/client` remain 6.19.3.
-- `npm run typecheck`, `npm run lint`, and `npm run build` passed. `npm test -- --no-file-parallelism`
-  passed (23 files, 235 tests); the default parallel run has a pre-existing flaky party-realtime
-  interaction, while the party file passes repeatedly in isolation.
+- `npm run typecheck` and `npm run lint` passed. `npm audit --omit=dev --json` reports
+  0 critical, 0 high, 0 moderate, and 0 low vulnerabilities. The non-party Vitest suite passed
+  224 tests across 22 files; the 11 Socket.IO tests are blocked by sandbox loopback `EACCES`.
+  The production build remains unverified because of the Windows/OneDrive `.next` directory lock.
 - Fresh isolated PostgreSQL deployment passed all four migrations, including the forward-only
   collaborator enum compatibility migration.
 - Existing-database clone: binary backup verified (87,231 bytes), restored to a separate database;
@@ -113,6 +171,10 @@ code-verified below; browser visual review remains manual.
   uncommitted in the working tree and must be reviewed/committed before deployment.
 
 ## Future Features (intentionally deferred)
+Next comes the authenticated dashboard and design system. Then evolve the expanded player,
+cross-language discovery and feedback, social listening, private reports and profiles, and
+production verification. Keep the existing player, MusicProvider and single-server architecture.
+
 Smarter/ML recommendations, natural-language search, AI playlist generation, richer party features (host handoff, room expiry), PWA/offline,
 nonce-based Content-Security-Policy, shared rate-limit/socket store for multi-instance, followers/social graph, real licensed music provider.
 

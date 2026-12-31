@@ -146,3 +146,42 @@ select:focus-visible {
     animation-duration: 0.01ms !important;
   }
 }
+.guest-landing {
+  --preview-muted: #c4becb;
+  --preview-accent: #ffa274;
+}
+
+.guest-landing .preview-moon,
+:root[data-theme="light"] .guest-landing .preview-sun {
+  display: none;
+}
+:root[data-theme="light"] .guest-landing .preview-moon {
+  display: block;
+}
+
+/* The preview defaults to a dark stage and respects an explicit light choice. */
+:root[data-theme="light"] .guest-landing {
+  --preview-muted: #584856;
+  --preview-accent: #9c370c;
+  background: #fff7ef;
+  color: #271b2b;
+}
+:root[data-theme="light"] .guest-landing :is(header, section, [role="group"], nav a) {
+  border-color: #371a371f;
+}
+:root[data-theme="light"] .guest-landing :is([aria-pressed="true"], section[aria-label="Afterglow preview"]) {
+  background-color: #3415310a;
+}
+:root[data-theme="light"] .guest-landing a {
+  color: #622b24;
+}
+:root[data-theme="light"] .guest-landing a:hover {
+  color: var(--preview-accent);
+  text-decoration: underline;
+}
+:root[data-theme="light"] .guest-landing nav button:hover {
+  background-color: #34153112;
+}
+:root[data-theme="light"] .guest-landing canvas {
+  filter: contrast(1.25) saturate(1.35);
+}

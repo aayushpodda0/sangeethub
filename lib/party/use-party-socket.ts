@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 
 import type {
@@ -29,15 +29,30 @@ export function usePartySocket(roomCode: string) {
       withCredentials: true,
     });
     socketRef.current = socket;
+    const offline = () => {
+      socket.disconnect();
+      setStatus("disconnected");
+      setPlayback(null);
+    };
+    const online = () => {
+      socket.connect();
+    };
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", online);
 
     socket.on("connect", () => {
-      setStatus("connected");
+      setStatus("connecting");
       socket.emit("room:join", roomCode);
     });
     socket.io.on("reconnect_attempt", () => setStatus("reconnecting"));
-    socket.on("disconnect", () => setStatus("disconnected"));
+    socket.on("connect_error", () => setStatus("disconnected"));
+    socket.on("disconnect", () => {
+      setPlayback(null);
+      setStatus("disconnected");
+    });
 
     socket.on("room:state", (state) => {
+      setStatus("connected");
       setRoomName(state.name);
       setHostId(state.hostId);
       setParticipants(state.participants);
@@ -46,7 +61,10 @@ export function usePartySocket(roomCode: string) {
     });
     socket.on("room:error", (payload) => setErrorMessage(payload.message));
     socket.on("participant:joined", (participant) => {
-      setParticipants((prev) => [...prev.filter((p) => p.userId !== participant.userId), participant]);
+      setParticipants((prev) => [
+        ...prev.filter((p) => p.userId !== participant.userId),
+        participant,
+      ]);
     });
     socket.on("participant:left", ({ userId }) => {
       setParticipants((prev) => prev.filter((p) => p.userId !== userId));
@@ -55,13 +73,27 @@ export function usePartySocket(roomCode: string) {
     socket.on("playback:sync", setPlayback);
 
     return () => {
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", online);
       socket.emit("room:leave");
+      socket.removeAllListeners();
       socket.disconnect();
+      socketRef.current = null;
     };
   }, [roomCode]);
 
+  const heartbeat = useCallback((positionSeconds: number) => {
+    if (socketRef.current?.connected)
+      socketRef.current.volatile.emit("playback:heartbeat", { positionSeconds });
+  }, []);
+
   return {
     status,
+    reconnect: () => {
+      const socket = socketRef.current;
+      if (socket?.connected) socket.emit("room:join", roomCode);
+      else socket?.connect();
+    },
     roomName,
     hostId,
     participants,
@@ -69,15 +101,17 @@ export function usePartySocket(roomCode: string) {
     playback,
     errorMessage,
     dismissError: () => setErrorMessage(null),
-    addTrack: (trackId: string) => socketRef.current?.emit("queue:add", { trackId }),
-    removeTrack: (queueItemId: string) => socketRef.current?.emit("queue:remove", { queueItemId }),
+    addTrack: (trackId: string) =>
+      status === "connected" && socketRef.current?.emit("queue:add", { trackId }),
+    removeTrack: (queueItemId: string) =>
+      status === "connected" && socketRef.current?.emit("queue:remove", { queueItemId }),
     vote: (queueItemId: string, voteType: "UP" | "DOWN") =>
-      socketRef.current?.emit("queue:vote", { queueItemId, voteType }),
-    play: () => socketRef.current?.emit("playback:play"),
-    pause: () => socketRef.current?.emit("playback:pause"),
-    skip: () => socketRef.current?.emit("playback:skip"),
-    seek: (positionSeconds: number) => socketRef.current?.emit("playback:seek", { positionSeconds }),
-    heartbeat: (positionSeconds: number) =>
-      socketRef.current?.emit("playback:heartbeat", { positionSeconds }),
+      status === "connected" && socketRef.current?.emit("queue:vote", { queueItemId, voteType }),
+    play: () => status === "connected" && socketRef.current?.emit("playback:play"),
+    pause: () => status === "connected" && socketRef.current?.emit("playback:pause"),
+    skip: () => status === "connected" && socketRef.current?.emit("playback:skip"),
+    seek: (positionSeconds: number) =>
+      status === "connected" && socketRef.current?.emit("playback:seek", { positionSeconds }),
+    heartbeat,
   };
 }

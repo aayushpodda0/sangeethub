@@ -25,6 +25,7 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
+  const preferencesPromise = getUserMusicPreferences(session.user.id);
   const [trending, playlists, artists, albums, recommendationContext, preferences] = await Promise.all([
     musicService.getTrendingTracks(8),
     prisma.playlist.findMany({
@@ -32,15 +33,15 @@ export default async function DashboardPage() {
         OR: [{ ownerId: session.user.id }, { isPublic: true }],
       },
       include: {
-        owner: true,
+        owner: {select:{name:true,username:true}},
       },
       orderBy: [{ updatedAt: "desc" }],
       take: 6,
     }),
     musicService.getFeaturedArtists(6),
     musicService.getNewReleases(6),
-    buildRecommendationContext(session.user.id),
-    getUserMusicPreferences(session.user.id),
+    buildRecommendationContext(session.user.id, preferencesPromise),
+    preferencesPromise,
   ]);
 
   const recommendationResults =

@@ -40,7 +40,7 @@ app.prepare().then(() => {
 
   registerPartyHandlers(io);
 
-  httpServer.listen(port, () => {
+  httpServer.listen({ port, host: process.env.APP_HOSTNAME || undefined }, () => {
     console.log(`> SangeetHub ready on http://${hostname}:${port} (party rooms live at /api/socket)`);
   });
 });

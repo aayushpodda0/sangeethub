@@ -23,8 +23,8 @@ const db = vi.hoisted(() => ({
 vi.mock("@prisma/client", () => ({ VoteType: { UPVOTE: "UPVOTE", DOWNVOTE: "DOWNVOTE" } }));
 
 vi.mock("next-auth/jwt", () => ({
-  getToken: async ({ req }: { req: { headers: Record<string, string> } }) => {
-    const user = db.users.find((u) => u.id === req.headers["x-test-user"]);
+  getToken: async ({ req }: { req: import("next/server").NextRequest }) => {
+    const user = db.users.find((u) => u.id === req.cookies.get("test-user")?.value);
     return user ? { sub: user.id, name: user.name, username: user.username } : null;
   },
 }));
@@ -135,7 +135,7 @@ function client(userId: string): ClientSocket {
   const socket = connect(url, {
     path: "/api/socket",
     transports: ["polling"],
-    extraHeaders: { "x-test-user": userId },
+    extraHeaders: { cookie: `test-user=${userId}` },
     reconnection: false,
   });
   clients.push(socket);
@@ -162,7 +162,7 @@ beforeAll(async () => {
   ioServer = new Server(httpServer, { path: "/api/socket" });
   registerPartyHandlers(ioServer);
   await new Promise<void>((resolve) => httpServer.listen(0, resolve));
-  url = `http://localhost:${(httpServer.address() as AddressInfo).port}`;
+  url = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}`;
 });
 
 afterAll(async () => {
@@ -246,6 +246,15 @@ describe("party room realtime behaviour", () => {
     expect(b.currentTrackId).toBe("t1");
   });
 
+  it("ignores a late heartbeat after pause", async () => {
+    const { host } = await joinBoth();
+    db.rooms[0].currentTrackId = "t1";
+    host.emit("playback:heartbeat", { positionSeconds: 8.5 });
+    await settle();
+    expect(db.rooms[0].startedAt).toBeNull();
+    expect(db.rooms[0].playbackPosition).toBe(0);
+  });
+
   it("survives malformed payloads without crashing the server", async () => {
     const guest = client("guest");
     await once(guest, "connect");
@@ -282,10 +291,12 @@ describe("party room realtime behaviour", () => {
     const { host, guest } = await joinBoth();
 
     db.tracks.push({ id: "t2", title: "Track Two", durationSeconds: 100, previewUrl: "y.mp3" });
-    host.emit("queue:add", { trackId: "t1" });
-    await settle();
-    host.emit("queue:add", { trackId: "t2" });
-    await settle();
+    // Consume each add broadcast before listening for the vote, even under load.
+    for (const trackId of ["t1", "t2"]) {
+      const added = once(host, "queue:updated");
+      host.emit("queue:add", { trackId });
+      await added;
+    }
     const [first, second] = db.queue.filter((q) => q.roomId === "r1");
 
     // Guest upvotes the SECOND track -> it should jump ahead.
@@ -294,6 +305,8 @@ describe("party room realtime behaviour", () => {
     let queue = await update;
     expect(queue[0].id).toBe(second.id);
     expect(queue[0].voteScore).toBe(1);
+    expect(queue[0].myVote).toBeNull();
+    expect(queue[0]).not.toHaveProperty("votes");
 
     // Same vote again toggles it off.
     update = once(host, "queue:updated");

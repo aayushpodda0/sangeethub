@@ -8,6 +8,8 @@ import { formatDuration } from "@/lib/utils";
 type InsightsData = {
   totalListeningSeconds: number;
   totalPlays: number;
+  windowSize: number;
+  legacyPlays: number;
   currentStreakDays: number;
   topArtists: { id: string; name: string; plays: number }[];
   topGenres: { slug: string; name: string; plays: number }[];
@@ -60,7 +62,7 @@ function StatCard({ icon: Icon, label, value }: { icon: typeof Clock; label: str
   );
 }
 
-const dayLabelFormatter = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+const dayLabelFormatter = new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" });
 
 export function InsightsPageContent() {
   const { data, isLoading, isError, error } = useQuery({
@@ -111,11 +113,13 @@ export function InsightsPageContent() {
     <main className="page-shell mx-auto min-h-screen w-full max-w-4xl px-4 sm:px-6">
       <p className="eyebrow">Your listening</p>
       <h1 className="font-display mt-2 text-3xl font-medium tracking-tight sm:text-4xl">Insights</h1>
-      <p className="mb-7 mt-2 text-sm text-muted-foreground">Only visible to you.</p>
+      <p className="mb-7 mt-2 text-sm text-muted-foreground">Only visible to you. All figures cover your latest {data.windowSize.toLocaleString("en-US")} plays, grouped by UTC day.
+        {data.legacyPlays > 0 && ` Time excludes ${data.legacyPlays} older ${data.legacyPlays === 1 ? "play" : "plays"} with no measured duration.`}
+      </p>
 
       <div className="mb-8 grid gap-3 sm:grid-cols-3">
-        <StatCard icon={Clock} label="Total listening time" value={formatDuration(data.totalListeningSeconds)} />
-        <StatCard icon={Music2} label="Total plays" value={String(data.totalPlays)} />
+        <StatCard icon={Clock} label="Measured listening time" value={formatDuration(data.totalListeningSeconds)} />
+        <StatCard icon={Music2} label="Plays in this window" value={String(data.totalPlays)} />
         <StatCard
           icon={Flame}
           label="Current streak"
@@ -125,7 +129,7 @@ export function InsightsPageContent() {
 
       <section className="surface-card mb-8 p-4">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          This week
+          Last 7 days
         </h2>
         <div className="flex items-end gap-2" role="img" aria-label="Plays over the last 7 days">
           {data.playsByDay.map((day) => (
@@ -149,7 +153,7 @@ export function InsightsPageContent() {
           This month
         </h2>
         <p className="text-sm">
-          {data.monthlySummary.plays} plays • {formatDuration(data.monthlySummary.listeningSeconds)} listened
+          {data.monthlySummary.plays} {data.monthlySummary.plays === 1 ? "play" : "plays"} • {formatDuration(data.monthlySummary.listeningSeconds)} listened
         </p>
       </section>
 

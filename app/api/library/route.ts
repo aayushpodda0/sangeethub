@@ -33,13 +33,12 @@ export async function GET() {
       }),
     ]);
 
-    const [likedTracks, savedAlbums, followedArtists, recentTracks] = await Promise.all([
-      musicService.getTracksByIds(likedRows.map((row) => row.trackId)),
+    const [tracks, savedAlbums, followedArtists] = await Promise.all([
+      musicService.getTracksByIds([...new Set([...likedRows, ...recentRows].map(row => row.trackId))]),
       musicService.getAlbumsByIds(savedRows.map((row) => row.albumId)),
       musicService.getArtistsByIds(followedRows.map((row) => row.artistId)),
-      musicService.getTracksByIds(recentRows.map((row) => row.trackId)),
     ]);
-    const trackById = new Map([...likedTracks, ...recentTracks].map((track) => [track.id, track]));
+    const trackById = new Map(tracks.map((track) => [track.id, track]));
     const albumById = new Map(savedAlbums.map((album) => [album.id, album]));
     const artistById = new Map(followedArtists.map((artist) => [artist.id, artist]));
 

@@ -4,8 +4,9 @@ import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/components/theme-provider";
 
-export function ThemeToggle() {
+export function ThemeToggle({ darkByDefault = false }: { darkByDefault?: boolean } = {}) {
   const { theme, setTheme } = useTheme();
+  const dark = theme === "dark" || (darkByDefault && theme === "system");
 
   return (
     <Button
@@ -13,10 +14,10 @@ export function ThemeToggle() {
       variant="ghost"
       size="icon"
       aria-label="Toggle color theme"
-      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+      onClick={() => setTheme(dark ? "light" : "dark")}
     >
-      <Sun className="size-4 dark:hidden" />
-      <Moon className="hidden size-4 dark:block" />
+      <Sun className={darkByDefault ? "preview-sun size-4" : "size-4 dark:hidden"} />
+      <Moon className={darkByDefault ? "preview-moon size-4" : "hidden size-4 dark:block"} />
     </Button>
   );
 }

@@ -46,19 +46,19 @@ async function loadParticipants(roomId: string): Promise<PartyParticipantInfo[]>
   }));
 }
 
-async function loadQueue(roomId: string, viewerUserId: string): Promise<PartyQueueItemInfo[]> {
+async function loadQueue(roomId: string, viewers: string[]) {
   const items = await prisma.partyQueueItem.findMany({
     where: { roomId },
     include: {
       addedBy: { select: { name: true, username: true } },
-      votes: { where: { userId: viewerUserId }, select: { voteType: true } },
+      votes: { where: { userId: { in: viewers } }, select: { userId: true, voteType: true } },
     },
     orderBy: [{ voteScore: "desc" }, { position: "asc" }],
   });
   const tracks = await musicService.getTracksByIds(items.map((item) => item.trackId));
   const trackById = new Map(tracks.map((track) => [track.id, track]));
 
-  return items.flatMap((item) => {
+  const entries = items.flatMap((item) => {
     const track = trackById.get(item.trackId);
     if (!track) return [];
     return [{
@@ -71,9 +71,12 @@ async function loadQueue(roomId: string, viewerUserId: string): Promise<PartyQue
       addedById: item.addedById,
       addedByName: item.addedBy.name ?? item.addedBy.username,
       voteScore: item.voteScore,
-      myVote: item.votes[0] ? toClientVote(item.votes[0].voteType) : null,
+      votes: new Map(item.votes.map(v => [v.userId, toClientVote(v.voteType)])),
     }];
   });
+  // Hydrate the queue once per broadcast and project only the recipient's vote.
+  return (userId: string): PartyQueueItemInfo[] =>
+    entries.map(({ votes, ...item }) => ({ ...item, myVote: votes.get(userId) ?? null }));
 }
 
 async function broadcastQueue(
@@ -82,10 +85,11 @@ async function broadcastQueue(
   roomCode: string,
 ) {
   const sockets = await io.in(roomChannel(roomCode)).fetchSockets();
+  if (sockets.length === 0) return;
+  const queueFor = await loadQueue(roomId, sockets.map(s => (s.data as AppSocket["data"]).userId));
   for (const socket of sockets) {
     const userId = (socket.data as AppSocket["data"]).userId;
-    const queue = await loadQueue(roomId, userId);
-    socket.emit("queue:updated", queue);
+    socket.emit("queue:updated", queueFor(userId));
   }
 }
 
@@ -100,8 +104,16 @@ async function broadcastPlayback(
 export function registerPartyHandlers(io: Server<ClientToServerEvents, ServerToClientEvents>) {
   io.use(async (socket, next) => {
     try {
+      // Load Next's request adapter after the custom server has initialized Next.
+      const { NextRequest } = await import("next/server.js");
       const token = await getToken({
-        req: socket.request as never,
+        // Node's IncomingMessage has raw headers. NextAuth reads parsed cookies.
+        req: new NextRequest("http://localhost/api/socket", {
+          headers: {
+            cookie: socket.request.headers.cookie ?? "",
+            authorization: socket.request.headers.authorization ?? "",
+          },
+        }),
         secret: process.env.NEXTAUTH_SECRET,
       });
       if (!token?.sub) {
@@ -152,9 +164,9 @@ export function registerPartyHandlers(io: Server<ClientToServerEvents, ServerToC
         socket.data.roomCode = roomCode;
         await socket.join(roomChannel(roomCode));
 
-        const [participants, queue] = await Promise.all([
+        const [participants, queueFor] = await Promise.all([
           loadParticipants(room.id),
-          loadQueue(room.id, socket.data.userId),
+          loadQueue(room.id, [socket.data.userId]),
         ]);
 
         socket.emit("room:state", {
@@ -162,7 +174,7 @@ export function registerPartyHandlers(io: Server<ClientToServerEvents, ServerToC
           name: room.name,
           hostId: room.hostId,
           participants,
-          queue,
+          queue: queueFor(socket.data.userId),
           playback: computePlaybackState(room),
         });
 
@@ -198,7 +210,7 @@ export function registerPartyHandlers(io: Server<ClientToServerEvents, ServerToC
 
       try {
         const room = await prisma.partyRoom.findUnique({ where: { roomCode } });
-        if (!room) return;
+        if (!room?.isActive) return;
 
         const track = await musicService.getTrackSummary(trackId);
         if (!track) {
@@ -253,7 +265,7 @@ export function registerPartyHandlers(io: Server<ClientToServerEvents, ServerToC
 
       try {
         const room = await prisma.partyRoom.findUnique({ where: { roomCode } });
-        if (!room) return;
+        if (!room?.isActive) return;
 
         const item = await prisma.partyQueueItem.findUnique({ where: { id: queueItemId } });
         if (!item || item.roomId !== room.id) return;
@@ -287,7 +299,7 @@ export function registerPartyHandlers(io: Server<ClientToServerEvents, ServerToC
 
       try {
         const room = await prisma.partyRoom.findUnique({ where: { roomCode } });
-        if (!room) return;
+        if (!room?.isActive) return;
 
         const queueItem = await prisma.partyQueueItem.findUnique({ where: { id: queueItemId } });
         if (!queueItem || queueItem.roomId !== room.id) return;
@@ -356,7 +368,7 @@ export function registerPartyHandlers(io: Server<ClientToServerEvents, ServerToC
 
     try {
       const room = await prisma.partyRoom.findUnique({ where: { roomCode } });
-      if (!room) return;
+      if (!room?.isActive) return;
 
       if (room.hostId !== socket.data.userId) {
         socket.emit("room:error", { message: "Only the host can control playback." });
@@ -368,23 +380,26 @@ export function registerPartyHandlers(io: Server<ClientToServerEvents, ServerToC
       if (action === "play") {
         await prisma.partyRoom.update({
           where: { id: room.id },
-          data: { startedAt: new Date(), playbackPosition: currentState.positionSeconds },
+          data: { startedAt: new Date(), playbackPosition: Math.floor(currentState.positionSeconds) },
         });
       } else if (action === "pause") {
         await prisma.partyRoom.update({
           where: { id: room.id },
-          data: { startedAt: null, playbackPosition: currentState.positionSeconds },
+          data: { startedAt: null, playbackPosition: Math.floor(currentState.positionSeconds) },
         });
       } else if (action === "seek" && seekPosition !== undefined) {
         await prisma.partyRoom.update({
           where: { id: room.id },
-          data: { startedAt: currentState.isPlaying ? new Date() : null, playbackPosition: seekPosition },
+          data: { startedAt: currentState.isPlaying ? new Date() : null, playbackPosition: Math.floor(seekPosition) },
         });
       } else if (action === "heartbeat" && seekPosition !== undefined) {
-        await prisma.partyRoom.update({
-          where: { id: room.id },
-          data: { startedAt: new Date(), playbackPosition: seekPosition },
+        if (!room.startedAt || !room.currentTrackId) return;
+        // A delayed heartbeat must never undo a pause, skip or seek.
+        const result = await prisma.partyRoom.updateMany({
+          where: { id: room.id, startedAt: room.startedAt, currentTrackId: room.currentTrackId },
+          data: { startedAt: new Date(), playbackPosition: Math.floor(seekPosition) },
         });
+        if (!result.count) return;
       } else if (action === "skip") {
         const next = await prisma.partyQueueItem.findFirst({
           where: { roomId: room.id },

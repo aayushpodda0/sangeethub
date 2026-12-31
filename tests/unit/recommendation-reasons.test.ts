@@ -33,7 +33,18 @@ function makeTrack(overrides: Partial<Parameters<typeof buildReasons>[0]> = {}) 
 describe("buildReasons", () => {
   it("always includes a popularity-based fallback reason", () => {
     const reasons = buildReasons(makeTrack(), emptyContext());
-    expect(reasons.some((r) => r.explanation.code === "SIMILAR_LISTENERS")).toBe(true);
+    expect(reasons.some((r) => r.explanation.code === "POPULARITY")).toBe(true);
+  });
+
+  it("counts a language match once and explains it", () => {
+    const reasons = buildReasons(makeTrack(), emptyContext({ languagePreferences: ["ENGLISH"] }));
+    expect(reasons.map(r => [r.explanation.code, r.weight])).toEqual([["LANGUAGE_MATCH", 8], ["POPULARITY", 5]]);
+    expect(reasons[0].explanation.detail).toMatch(/English/);
+  });
+
+  it("does not claim an unreleased album is a new release", () => {
+    const reasons = buildReasons(makeTrack({ album: { releaseDate: new Date("2099-01-01") } }), emptyContext({ favoriteArtistIds: ["artist-1"] }));
+    expect(reasons[0].explanation.code).toBe("FAVORITE_ARTIST");
   });
 
   it("flags a favorite artist's older track as FAVORITE_ARTIST", () => {
@@ -102,8 +113,8 @@ describe("buildReasons", () => {
     const lowPop = buildReasons(makeTrack({ popularity: 10 }), emptyContext());
     const highPop = buildReasons(makeTrack({ popularity: 90 }), emptyContext());
 
-    const lowWeight = lowPop.find((r) => r.explanation.code === "SIMILAR_LISTENERS")!.weight;
-    const highWeight = highPop.find((r) => r.explanation.code === "SIMILAR_LISTENERS")!.weight;
+    const lowWeight = lowPop.find((r) => r.explanation.code === "POPULARITY")!.weight;
+    const highWeight = highPop.find((r) => r.explanation.code === "POPULARITY")!.weight;
     expect(highWeight).toBeGreaterThan(lowWeight);
   });
 });

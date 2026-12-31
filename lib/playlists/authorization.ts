@@ -81,6 +81,6 @@ export async function getPlaylistAccess(
     canReorder: canAddTrack,
     canInvite: isOwner,
     canRemoveTrack: (addedById: string) =>
-      playlistRules.canRemoveTrack({ isOwner, collaboration, addedById, userId }),
+      canAddTrack && playlistRules.canRemoveTrack({ isOwner, collaboration, addedById, userId }),
   };
 }

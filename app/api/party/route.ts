@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto";
+import { z } from "zod";
 import { apiError, apiSuccess } from "@/lib/api/response";
 import { getAuthSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
@@ -6,7 +8,7 @@ function generateRoomCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no ambiguous 0/O/1/I
   let code = "";
   for (let i = 0; i < 6; i += 1) {
-    code += chars[Math.floor(Math.random() * chars.length)];
+    code += chars[randomInt(chars.length)];
   }
   return code;
 }
@@ -34,13 +36,10 @@ export async function POST(request: Request) {
     return apiError(400, "INVALID_JSON", "Request body must be valid JSON.");
   }
 
-  const name = (json as { name?: unknown }).name;
-  if (typeof name !== "string" || !name.trim()) {
-    return apiError(400, "VALIDATION_ERROR", "Give your party room a name.");
-  }
-  if (name.length > 60) {
-    return apiError(400, "VALIDATION_ERROR", "Room name is too long.");
-  }
+  const parsed = z.object({ name: z.string().trim().min(1).max(60) }).safeParse(json);
+  if (!parsed.success)
+    return apiError(400, "VALIDATION_ERROR", "Enter a room name of 1 to 60 characters.");
+  const { name } = parsed.data;
 
   try {
     const roomCode = await generateUniqueRoomCode();
@@ -51,6 +50,10 @@ export async function POST(request: Request) {
     return apiSuccess({ roomCode: room.roomCode }, 201);
   } catch (error) {
     console.error("[party:create] failed:", error);
-    return apiError(500, "PARTY_CREATE_FAILED", "Couldn't create the party room. Please try again.");
+    return apiError(
+      500,
+      "PARTY_CREATE_FAILED",
+      "Couldn't create the party room. Please try again.",
+    );
   }
 }

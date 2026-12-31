@@ -159,8 +159,8 @@ export class MusicService implements MusicProvider {
     });
   }
 
-  async getTrackSummary(trackId: string): Promise<TrackSummary | null> {
-    return prisma.track.findUnique({ where: { id: trackId }, select: { id: true, title: true } });
+  async getTrackSummary(trackId: string, db: Pick<Prisma.TransactionClient, "track"> = prisma): Promise<TrackSummary | null> {
+    return db.track.findUnique({ where: { id: trackId }, select: { id: true, title: true } });
   }
 
   async getTrackPlaybackMetadata(trackId: string): Promise<TrackPlaybackMetadata | null> {
@@ -220,6 +220,7 @@ export class MusicService implements MusicProvider {
     ];
     const tracks = await prisma.track.findMany({
       where: { id: { notIn: excludedTrackIds }, OR: orClauses },
+      orderBy: [{ popularity: "desc" }, { id: "asc" }],
       include: TrackInclude,
       take: limit,
     });

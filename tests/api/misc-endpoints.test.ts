@@ -111,18 +111,37 @@ describe("favorites / history edge cases", () => {
     expect(prismaMock.favoriteTrack.upsert.mock.calls[0]![0].create.userId).toBe("u1");
   });
 
+  it("rejects malformed listening samples without touching the catalog", async () => {
+    as("u1");
+    const sample = { trackId: "t", playbackId: crypto.randomUUID(), listenedMs: 100 };
+    for (const value of [null, {trackId: "t"}, {...sample, playbackId:"x"}, {...sample, listenedMs:0}, {...sample, listenedMs:1.1}, {...sample, listenedMs:86400001}]) {
+      expect((await recordPlay(jsonRequest("/", "POST", value))).status).toBe(400);
+    }
+    expect(prismaMock.track.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("sums measured milliseconds and counts legacy rows without inventing listening time", async () => {
+    as("u1");
+    prismaMock.recentlyPlayed.findMany.mockResolvedValue([700, 800, null].map(listenedMs => ({
+      playedAt: new Date(), listenedMs, track: {id:"t", title:"Title", language:"HINDI", durationSeconds:180, artists:[], genres:[]},
+    })));
+    const result = await (await insights()).json();
+    expect(result.data).toMatchObject({totalPlays:3, totalListeningSeconds:1.5, monthlySummary:{listeningSeconds:1.5}, legacyPlays:1});
+  });
+
   it("history: 400 without a trackId, 404 for an unknown track", async () => {
     as("u1");
     expect((await recordPlay(jsonRequest("/", "POST", {}))).status).toBe(400);
     expect((await recordPlay(jsonRequest("/", "POST", "{bad"))).status).toBe(400);
     prismaMock.track.findUnique.mockResolvedValue(null);
-    expect((await recordPlay(jsonRequest("/", "POST", { trackId: "ghost" }))).status).toBe(404);
+    expect((await recordPlay(jsonRequest("/", "POST", { trackId: "ghost", playbackId: crypto.randomUUID(), listenedMs: 250 }))).status).toBe(404);
   });
 });
 
 describe("POST /api/party validation", () => {
   it("400s a missing or over-long room name", async () => {
     as("u1");
+    expect((await createRoom(jsonRequest("/", "POST", null))).status).toBe(400);
     expect((await createRoom(jsonRequest("/", "POST", {}))).status).toBe(400);
     expect((await createRoom(jsonRequest("/", "POST", { name: "x".repeat(61) }))).status).toBe(400);
   });
